@@ -1,17 +1,6 @@
-bl_info = {
-    "name": "SNB Camera Import",
-    "author": "DiamondFox2306",
-    "version": (1, 0, 0),
-    "blender": (2, 80, 0),
-    "location": "File > Import > SNB Camera (.snb)",
-    "description": "Import SNB camera animation data",
-    "category": "Import-Export",
-}
-
 import bpy
 import struct
 import math
-from bpy_extras.io_utils import ImportHelper
 
 TRACK_CAM = {
     0x00000101: (0, 1),
@@ -97,28 +86,4 @@ def import_snb(filepath, scene):
                 for keyframe in fcurve.keyframe_points:
                     keyframe.interpolation = "LINEAR"
 
-class IMPORT_OT_snb_camera(bpy.types.Operator, ImportHelper):
-    bl_idname = "import_scene.snb_camera"
-    bl_label = "Import SNB Camera"
-    bl_options = {"UNDO"}
-
-    filename_ext = ".snb"
-    filter_glob: bpy.props.StringProperty(default="*.snb;*.SNB", options={"HIDDEN"})
-
-    def execute(self, context):
-        import_snb(self.filepath, context.scene)
-        return {"FINISHED"}
-
-def menu_func_import(self, context):
-    self.layout.operator(IMPORT_OT_snb_camera.bl_idname, text="SNB Camera (.snb)")
-
-def register():
-    bpy.utils.register_class(IMPORT_OT_snb_camera)
-    bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
-
-def unregister():
-    bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
-    bpy.utils.unregister_class(IMPORT_OT_snb_camera)
-
-if __name__ == "__main__":
-    register()
+    return {"FINISHED"}
