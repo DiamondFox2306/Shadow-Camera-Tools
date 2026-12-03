@@ -70,6 +70,8 @@ def import_snb(filepath, scene):
     camera_target = create_empty("Camera Target")
 
     camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+    camera.data.lens_unit = "FOV"
+    camera.data.angle = 1.0472
 
     scene.collection.objects.link(camera)
     camera.parent = camera_rig
@@ -88,6 +90,12 @@ def import_snb(filepath, scene):
     for frame, degrees in tracks.get(CAMERA_ROLL, []):
         camera.rotation_euler[2] = math.radians(degrees)
         camera.keyframe_insert("rotation_euler", index=2, frame=frame)
+
+    for obj in (camera_rig, camera_target, camera):
+        if obj.animation_data and obj.animation_data.action:
+            for fcurve in obj.animation_data.action.fcurves:
+                for keyframe in fcurve.keyframe_points:
+                    keyframe.interpolation = "LINEAR"
 
 class IMPORT_OT_snb_camera(bpy.types.Operator, ImportHelper):
     bl_idname = "import_scene.snb_camera"
