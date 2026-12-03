@@ -13,16 +13,19 @@ import struct
 import math
 from bpy_extras.io_utils import ImportHelper
 
-TRACK_TYPE = {
+TRACK_CAM = {
     0x00000101: (0, 1),
     0x00000201: (2, 1),
     0x00000401: (1, -1),
-    # 0x00040001
-    # 0x00080001
-    # 0x00100001
-    # 0x00200012
-    # 0x02000110
-    }
+}
+
+TRACK_TGT = {
+    0x00040001: (0, 1),
+    0x00080001: (2, 1),
+    0x00100001: (1, -1),
+}
+
+CAMERA_ROLL = 0x00200012
 
 def import_snb(filepath, scene):
     with open(filepath, "rb") as file:
@@ -46,6 +49,9 @@ def import_snb(filepath, scene):
         for i in range(keyframe_count):
             if keyframe_size == 8:
                 keyframes.append(struct.unpack_from("<ff", data, keyframe_offset))
+            else:
+                frame, rotation = struct.unpack_from("<Hh", data, keyframe_offset)
+                keyframes.append((frame, rotation * 360 / 65536))
 
             keyframe_offset += keyframe_size
 
@@ -73,11 +79,15 @@ def import_snb(filepath, scene):
     tracking.track_axis = "TRACK_NEGATIVE_Z"
     tracking.up_axis = "UP_Y"
 
-    for obj, position_tracks in ((camera_rig, TRACK_TYPE),):
+    for obj, position_tracks in ((camera_rig, TRACK_CAM), (camera_target, TRACK_TGT)):
         for track_id, (axis, direction) in position_tracks.items():
             for frame, value in tracks.get(track_id, []):
                 obj.location[axis] = value * direction
                 obj.keyframe_insert("location", index=axis, frame=frame)
+        
+    for frame, degrees in tracks.get(CAMERA_ROLL, []):
+            camera.rotation_euler[2] = -math.radians(degrees)
+            camera.keyframe_insert("rotation_euler", index=2, frame=frame)
 
 class IMPORT_OT_snb_camera(bpy.types.Operator, ImportHelper):
     bl_idname = "import_scene.snb_camera"
