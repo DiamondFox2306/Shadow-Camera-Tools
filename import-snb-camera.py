@@ -86,8 +86,8 @@ def import_snb(filepath, scene):
                 obj.keyframe_insert("location", index=axis, frame=frame)
         
     for frame, degrees in tracks.get(CAMERA_ROLL, []):
-            camera.rotation_euler[2] = -math.radians(degrees)
-            camera.keyframe_insert("rotation_euler", index=2, frame=frame)
+        camera.rotation_euler[2] = math.radians(degrees)
+        camera.keyframe_insert("rotation_euler", index=2, frame=frame)
 
 class IMPORT_OT_snb_camera(bpy.types.Operator, ImportHelper):
     bl_idname = "import_scene.snb_camera"
