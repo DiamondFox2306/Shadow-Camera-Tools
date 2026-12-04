@@ -61,6 +61,17 @@ def write_nsif(file, size, nsmc_index, nsmc_size, nof0_index, nof0_size):
 
     file.write(header)
 
+def write_nsmc(file, keyframe_size, scene_data_offset):
+    header = struct.pack(
+        "<4s3I",
+        b"NSMC",
+        keyframe_size,
+        scene_data_offset,
+        0,
+    )
+
+    file.write(header)
+
 def write_tracks(file, tracks):
     for track_id in list(TRACK_CAM) + list(TRACK_TGT):
         for frame, value in tracks[track_id]:
@@ -68,6 +79,35 @@ def write_tracks(file, tracks):
     for frame, value in tracks[CAMERA_ROLL]:
         rotation = round(value * 65536 / 360)
         file.write(struct.pack("<Hh", int(frame), rotation))
+
+def write_info(file, tracks, start, end):
+    data_offset = 16
+    for track_id in list(TRACK_CAM) + list(TRACK_TGT) + [CAMERA_ROLL]:
+        keyframes = tracks[track_id]
+        size = 4 if track_id == CAMERA_ROLL else 8
+        file.write(struct.pack(
+            "<IIIffffIII",
+            track_id,
+            0x00020002,
+            0,
+            start,
+            end,
+            keyframes[0][0],
+            keyframes[-1][0],
+            len(keyframes),
+            size,
+            data_offset,
+        ))
+        data_offset += len(keyframes) * size
+
+def write_scene(file, start, end, num_tracks, info_offset):
+    file.write(struct.pack("<IffIIfII", 0x10010002, start, end, num_tracks, info_offset, 30.0, 0, 0))
+
+def write_nof0(file, num_tracks, info_offset, scene_data_offset, nof0_size):
+    pointers = [info_offset + i * 40 + 36 for i in range(num_tracks)] + [scene_data_offset + 16]
+    file.write(struct.pack("<4s3I", b"NOF0", nof0_size - 8, len(pointers), 0))
+    for pointer in pointers:
+        file.write(struct.pack("<HH", pointer, 0))
 
 def write_nend(file):
     nend = struct.pack("<4s3I", b"NEND", 8, 0, 0)
@@ -82,10 +122,36 @@ def save(filepath, scene):
         return {"CANCELLED"}
 
     tracks = build_tracks(camera_rig, camera_target, camera)
-            
+
+    nsmc_size = 48
+    key_bytes = 0
+
+    for track_id, keyframes in tracks.items():
+        if track_id in TRACK_CAM or track_id in TRACK_TGT:
+            key_bytes += len(keyframes) * 8
+        else:
+            key_bytes += len(keyframes) * 4
+
+    nsmc_size += key_bytes + (40 * len(tracks))
+
+    nsmc_index = 32
+    nof0_index = nsmc_index + nsmc_size 
+    nof0_size = 16 + 4 * (len(tracks) + 1)
+
+    info_offset = 16 + key_bytes
+    scene_data_offset = info_offset + 40 * len(tracks)
+    keyframe_size = nsmc_size - 8
+
+    start = float(scene.frame_start)
+    end = float(scene.frame_end)
+
     with open(filepath, "wb") as file:
-        write_nsif(file, 24, 32, 2528, 2560, 48)
+        write_nsif(file, 24, nsmc_index, nsmc_size, nof0_index, nof0_size)
+        write_nsmc(file, keyframe_size, scene_data_offset)
         write_tracks(file, tracks)
+        write_info(file, tracks, start, end)
+        write_scene(file, start, end, len(tracks), info_offset)
+        write_nof0(file, len(tracks), info_offset, scene_data_offset, nof0_size)
         write_nend(file)
 
     return {"FINISHED"}

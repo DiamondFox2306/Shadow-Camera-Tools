@@ -33,8 +33,7 @@ struct KeyframeRoll {
 };
 
 struct KeyframeInfoIndex {
-    u16 index;
-    u16 unknown; // padding
+    u32 index;
 };
 
 struct KeyframeInfo {
