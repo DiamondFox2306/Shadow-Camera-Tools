@@ -151,6 +151,7 @@ def save(filepath, scene):
         write_tracks(file, tracks)
         write_info(file, tracks, start, end)
         write_scene(file, start, end, len(tracks), info_offset)
+        if file.tell() % 16 != 0: file.write(b"\x00\x00\x00\x00")
         write_nof0(file, len(tracks), info_offset, scene_data_offset, nof0_size)
         write_nend(file)
 
