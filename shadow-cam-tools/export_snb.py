@@ -31,18 +31,18 @@ def build_tracks(camera_rig, camera_target, camera):
                         frame = keyframe.co.x
                         value = keyframe.co.y * direction
                         tracks[track_id].append((frame, value))
+    roll_keys = []
+    if camera.animation_data and camera.animation_data.action:
+        action = camera.animation_data.action
 
-    tracks[CAMERA_ROLL] = []
-
-    action = camera.animation_data.action
-
-    for fcurve in action.fcurves:
-        if fcurve.data_path == "rotation_euler" and fcurve.array_index == 2:
-            for keyframe in fcurve.keyframe_points:
-                frame = int(keyframe.co.x)
-                value = math.degrees(keyframe.co.y)
-
-                tracks[CAMERA_ROLL].append((frame, value))
+        for fcurve in action.fcurves:
+            if fcurve.data_path == "rotation_euler" and fcurve.array_index == 2:
+                for keyframe in fcurve.keyframe_points:
+                    frame = int(keyframe.co.x)
+                    value = math.degrees(keyframe.co.y)
+                    roll_keys.append((frame, value))
+    if roll_keys:
+        tracks[CAMERA_ROLL] = roll_keys
 
     return tracks
 
@@ -76,13 +76,14 @@ def write_tracks(file, tracks):
     for track_id in list(TRACK_CAM) + list(TRACK_TGT):
         for frame, value in tracks[track_id]:
             file.write(struct.pack("<ff", frame, value))
-    for frame, value in tracks[CAMERA_ROLL]:
-        rotation = round(value * 65536 / 360)
-        file.write(struct.pack("<Hh", int(frame), rotation))
+    if CAMERA_ROLL in tracks:
+        for frame, value in tracks[CAMERA_ROLL]:
+            rotation = round(value * 65536 / 360)
+            file.write(struct.pack("<Hh", int(frame), rotation))
 
 def write_info(file, tracks, start, end):
     data_offset = 16
-    for track_id in list(TRACK_CAM) + list(TRACK_TGT) + [CAMERA_ROLL]:
+    for track_id in tracks:
         keyframes = tracks[track_id]
         size = 4 if track_id == CAMERA_ROLL else 8
         file.write(struct.pack(
@@ -103,8 +104,9 @@ def write_info(file, tracks, start, end):
 def write_scene(file, start, end, num_tracks, info_offset):
     file.write(struct.pack("<IffIIfII", 0x10010002, start, end, num_tracks, info_offset, 30.0, 0, 0))
 
-def write_nof0(file, num_tracks, info_offset, scene_data_offset, nof0_size):
+def write_nof0(file, num_tracks, info_offset, scene_data_offset, nof0_size, has_roll):
     pointers = [info_offset + i * 40 + 36 for i in range(num_tracks)] + [scene_data_offset + 16]
+    if not has_roll: pointers.append(0)
     file.write(struct.pack("<4s3I", b"NOF0", nof0_size - 8, len(pointers), 0))
     for pointer in pointers:
         file.write(struct.pack("<HH", pointer, 0))
@@ -123,23 +125,29 @@ def save(filepath, scene):
 
     tracks = build_tracks(camera_rig, camera_target, camera)
 
+    has_roll = CAMERA_ROLL in tracks
+
+    num_tracks = len(tracks)
+
     nsmc_size = 48
     key_bytes = 0
 
     for track_id, keyframes in tracks.items():
-        if track_id in TRACK_CAM or track_id in TRACK_TGT:
-            key_bytes += len(keyframes) * 8
-        else:
-            key_bytes += len(keyframes) * 4
+        size = 4 if track_id == CAMERA_ROLL else 8
+        key_bytes += len(keyframes) * size
 
-    nsmc_size += key_bytes + (40 * len(tracks))
+    nsmc_size += key_bytes + (40 * num_tracks)
 
     nsmc_index = 32
-    nof0_index = nsmc_index + nsmc_size 
-    nof0_size = 16 + 4 * (len(tracks) + 1)
+    nof0_index = nsmc_index + nsmc_size
+
+    nof0_size = 16 + 4 * (num_tracks + 1)
+
+    if not has_roll:
+        nof0_size += 4
 
     info_offset = 16 + key_bytes
-    scene_data_offset = info_offset + 40 * len(tracks)
+    scene_data_offset = info_offset + 40 * num_tracks
     keyframe_size = nsmc_size - 8
 
     start = float(scene.frame_start)
@@ -152,7 +160,7 @@ def save(filepath, scene):
         write_info(file, tracks, start, end)
         write_scene(file, start, end, len(tracks), info_offset)
         if file.tell() % 16 != 0: file.write(b"\x00\x00\x00\x00")
-        write_nof0(file, len(tracks), info_offset, scene_data_offset, nof0_size)
+        write_nof0(file, len(tracks), info_offset, scene_data_offset, nof0_size, has_roll)
         write_nend(file)
 
     return {"FINISHED"}
