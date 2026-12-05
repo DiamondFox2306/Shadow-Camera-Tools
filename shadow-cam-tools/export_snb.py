@@ -104,12 +104,12 @@ def write_info(file, tracks, start, end):
 def write_scene(file, start, end, num_tracks, info_offset):
     file.write(struct.pack("<IffIIfII", 0x10010002, start, end, num_tracks, info_offset, 30.0, 0, 0))
 
-def write_nof0(file, num_tracks, info_offset, scene_data_offset, nof0_size, has_roll):
+def write_nof0(file, num_tracks, info_offset, scene_data_offset, nof0_size):
     pointers = [info_offset + i * 40 + 36 for i in range(num_tracks)] + [scene_data_offset + 16]
-    if not has_roll: pointers.append(0)
     file.write(struct.pack("<4s3I", b"NOF0", nof0_size - 8, len(pointers), 0))
     for pointer in pointers:
         file.write(struct.pack("<HH", pointer, 0))
+    file.write(b"\x00" * (nof0_size - 16 - 4 * len(pointers)))
 
 def write_nend(file):
     nend = struct.pack("<4s3I", b"NEND", 8, 0, 0)
@@ -160,7 +160,7 @@ def save(filepath, scene):
         write_info(file, tracks, start, end)
         write_scene(file, start, end, len(tracks), info_offset)
         if file.tell() % 16 != 0: file.write(b"\x00\x00\x00\x00")
-        write_nof0(file, 8, info_offset, scene_data_offset, nof0_size, has_roll)
+        write_nof0(file, len(tracks), info_offset, scene_data_offset, nof0_size)
         write_nend(file)
 
     return {"FINISHED"}
