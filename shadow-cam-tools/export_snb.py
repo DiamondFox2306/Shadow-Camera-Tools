@@ -138,6 +138,8 @@ def save(filepath, scene):
         key_bytes += len(keyframes) * size
 
     nsmc_size += key_bytes + (40 * num_tracks)
+    nsmc_pad = -nsmc_size % 16
+    nsmc_size += nsmc_pad             
 
     nsmc_index = 32
     nof0_index = nsmc_index + nsmc_size
@@ -160,7 +162,7 @@ def save(filepath, scene):
         write_tracks(file, tracks)
         write_info(file, tracks, start, end)
         write_scene(file, start, end, len(tracks), info_offset)
-        if file.tell() % 16 != 0: file.write(b"\x00\x00\x00\x00")
+        file.write(b"\x00" * nsmc_pad)
         write_nof0(file, len(tracks), info_offset, scene_data_offset, nof0_size)
         write_nend(file)
 
