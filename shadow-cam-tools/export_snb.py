@@ -79,6 +79,7 @@ def write_tracks(file, tracks):
     if CAMERA_ROLL in tracks:
         for frame, value in tracks[CAMERA_ROLL]:
             rotation = round(value * 65536 / 360)
+            rotation = ((rotation + 32768) & 0xFFFF) - 32768
             file.write(struct.pack("<Hh", int(frame), rotation))
 
 def write_info(file, tracks, start, end):
