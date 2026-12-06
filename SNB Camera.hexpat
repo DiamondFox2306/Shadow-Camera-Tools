@@ -19,7 +19,7 @@ enum TrackName : u32 {
     TGT_Y = 0x00080001,
     TGT_Z = 0x00100001,
     ROLL = 0x00200012,
-    SCENE = 0x02000110
+    SCENE = 0x10010002
 };
 
 struct KeyframePos {
