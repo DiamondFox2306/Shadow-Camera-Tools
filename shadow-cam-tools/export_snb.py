@@ -117,12 +117,26 @@ def write_nend(file):
     file.write(nend)
 
 def save(filepath, scene):
-    camera_rig = bpy.data.objects.get("Camera Rig")
-    camera_target = bpy.data.objects.get("Camera Target")
-    camera = next((child for child in camera_rig.children if child.type == "CAMERA"), None)
 
-    if not camera_rig or not camera_target or not camera:
-        return {"CANCELLED"}
+    camera = bpy.context.active_object
+
+    if not camera or camera.type != 'CAMERA':
+        raise ValueError("Select camera to export")
+
+    camera_rig = camera.parent
+
+    if not camera_rig:
+        raise ValueError("Camera has no parent empty")
+
+    camera_target = None
+
+    for constraint in camera_rig.constraints:
+        if constraint.type == 'TRACK_TO':
+            camera_target = constraint.target
+            break
+
+    if not camera_target:
+        raise ValueError("No constraint to look target")
 
     tracks = build_tracks(camera_rig, camera_target, camera)
 
@@ -139,7 +153,7 @@ def save(filepath, scene):
 
     nsmc_size += key_bytes + (40 * num_tracks)
     nsmc_pad = -nsmc_size % 16
-    nsmc_size += nsmc_pad             
+    nsmc_size += nsmc_pad
 
     nsmc_index = 32
     nof0_index = nsmc_index + nsmc_size
@@ -161,9 +175,9 @@ def save(filepath, scene):
         write_nsmc(file, keyframe_size, scene_data_offset)
         write_tracks(file, tracks)
         write_info(file, tracks, start, end)
-        write_scene(file, start, end, len(tracks), info_offset)
+        write_scene(file, start, end, num_tracks, info_offset)
         file.write(b"\x00" * nsmc_pad)
-        write_nof0(file, len(tracks), info_offset, scene_data_offset, nof0_size)
+        write_nof0(file, num_tracks, info_offset, scene_data_offset, nof0_size)
         write_nend(file)
 
     return {"FINISHED"}
