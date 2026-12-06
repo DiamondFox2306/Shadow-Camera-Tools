@@ -46,7 +46,7 @@ struct KeyframeInfo {
     float trackEnd;
     u32 numKeys;
     u32 dataSize;
-    u32 unknown3; // padding
+    u32 dataOffset; // from start of NSMC
 };
 
 struct SceneData {

@@ -1,9 +1,9 @@
 
 bl_info = {
-    "name": "SNB Camera",
+    "name": "Shadow SNB Camera Tools",
     "author": "DiamondFox2306",
     "version": (1, 0, 0),
-    "blender": (2, 80, 0),
+    "blender": (5, 0, 1), # Will bump down when i've verified older versions
     "location": "File > Import/Export",
     "description": "Import and export SNB camera animation data",
     "category": "Import-Export",
@@ -47,10 +47,10 @@ class EXPORT_OT_snb_camera(bpy.types.Operator, ExportHelper):
         return export_snb.save(self.filepath, context.scene)
 
 def menu_func_import(self, context):
-    self.layout.operator(IMPORT_OT_snb_camera.bl_idname, text="SNB Camera (.snb)")
+    self.layout.operator(IMPORT_OT_snb_camera.bl_idname, text="Shadow SNB Camera (.snb)")
 
 def menu_func_export(self, context):
-    self.layout.operator(EXPORT_OT_snb_camera.bl_idname, text="SNB Camera (.snb)")
+    self.layout.operator(EXPORT_OT_snb_camera.bl_idname, text="Shadow SNB Camera (.snb)")
 
 
 def register():
